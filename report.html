@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Twitter Sentiment & Stock Price Movement</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:      #1a1a2e;
+    --mid:      #4a4a6a;
+    --light:    #8888aa;
+    --rule:     #e0e0ec;
+    --accent:   #2563eb;
+    --accent2:  #16a34a;
+    --neg:      #dc2626;
+    --bg:       #fafaf8;
+    --card:     #ffffff;
+    --serif:    'DM Serif Display', Georgia, serif;
+    --sans:     'DM Sans', system-ui, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { font-size: 17px; scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-weight: 300;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Layout ── */
+  .page {
+    max-width: 740px;
+    margin: 0 auto;
+    padding: 0 28px 80px;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 40px 0 28px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 56px;
+  }
+
+  .label {
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: 2.4rem;
+    line-height: 1.2;
+    color: var(--ink);
+    margin-bottom: 20px;
+    max-width: 600px;
+  }
+
+  .meta {
+    font-size: 0.85rem;
+    color: var(--light);
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 28px;
+  }
+
+  .meta span { display: flex; align-items: center; gap: 6px; }
+
+  /* ── Abstract ── */
+  .abstract {
+    background: var(--card);
+    border-left: 3px solid var(--accent);
+    padding: 24px 28px;
+    margin-bottom: 56px;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.95rem;
+    color: var(--mid);
+    line-height: 1.8;
+  }
+
+  /* ── TOC ── */
+  nav.toc {
+    margin-bottom: 56px;
+    padding: 24px 28px;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+
+  nav.toc h3 {
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--light);
+    margin-bottom: 14px;
+  }
+
+  nav.toc ol {
+    list-style: none;
+    counter-reset: toc;
+    padding: 0;
+  }
+
+  nav.toc li {
+    counter-increment: toc;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.9rem;
+  }
+  nav.toc li:last-child { border-bottom: none; }
+
+  nav.toc a {
+    color: var(--ink);
+    text-decoration: none;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  nav.toc a::before {
+    content: counter(toc, decimal-leading-zero);
+    font-size: 0.72rem;
+    color: var(--accent);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  nav.toc a:hover { color: var(--accent); }
+
+  /* ── Sections ── */
+  section {
+    margin-bottom: 60px;
+    scroll-margin-top: 24px;
+  }
+
+  h2 {
+    font-family: var(--serif);
+    font-size: 1.65rem;
+    color: var(--ink);
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  h3 {
+    font-family: var(--sans);
+    font-size: 0.95rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin: 28px 0 10px;
+  }
+
+  p { margin-bottom: 16px; }
+
+  /* ── Research questions box ── */
+  .rq-box {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 24px 28px;
+    margin: 24px 0;
+  }
+
+  .rq-primary {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.1rem;
+    color: var(--ink);
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+
+  .rq-list {
+    list-style: none;
+    padding: 0;
+    border-top: 1px solid var(--rule);
+    padding-top: 14px;
+    margin: 0;
+  }
+
+  .rq-list li {
+    padding: 6px 0 6px 20px;
+    position: relative;
+    font-size: 0.92rem;
+    color: var(--mid);
+  }
+
+  .rq-list li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-size: 0.8rem;
+  }
+
+  /* ── Stat cards ── */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin: 24px 0;
+  }
+
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 18px 16px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: var(--serif);
+    font-size: 1.8rem;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .stat-label {
+    font-size: 0.75rem;
+    color: var(--light);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Results table ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 24px 0;
+    font-size: 0.88rem;
+  }
+
+  thead tr {
+    border-bottom: 2px solid var(--ink);
+  }
+
+  th {
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mid);
+  }
+
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  tbody tr:nth-child(even) td { background: #f7f7fb; }
+
+  td.pos { color: var(--accent2); font-weight: 500; }
+  td.neg { color: var(--neg); font-weight: 500; }
+  td.dim { color: var(--light); }
+
+  /* ── Finding callouts ── */
+  .finding {
+    background: var(--card);
+    border-left: 3px solid var(--accent2);
+    padding: 16px 20px;
+    margin: 20px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.92rem;
+    color: var(--mid);
+  }
+
+  .finding.null {
+    border-left-color: var(--neg);
+  }
+
+  .finding strong {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 6px;
+  }
+
+  .finding.null strong { color: var(--neg); }
+
+  /* ── Keyword table ── */
+  .kw-sig { color: var(--accent2); font-weight: 500; }
+  .kw-ns  { color: var(--light); }
+
+  /* ── Data pipeline ── */
+  .pipeline {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin: 20px 0;
+    font-size: 0.85rem;
+  }
+
+  .pipeline-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .pipeline-step:last-child { border-bottom: none; }
+
+  .step-num {
+    background: var(--accent);
+    color: white;
+    border-radius: 50%;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 500;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .step-body strong { display: block; color: var(--ink); font-weight: 500; }
+  .step-body span   { color: var(--mid); }
+
+  /* ── Links ── */
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ── Footer ── */
+  footer {
+    margin-top: 80px;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+    font-size: 0.8rem;
+    color: var(--light);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 600px) {
+    h1 { font-size: 1.8rem; }
+    .stat-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <header>
+    <h1>Measuring the Predictive Power of Twitter Sentiment on Short-Term Stock Price Movement</h1>
+
+  </header>
+
+  <!-- Abstract -->
+  <div class="abstract">
+    This project investigates whether Twitter sentiment carries meaningful predictive signal for next-day stock price direction among 18 high-attention mega-cap equities during 2021&ndash;2022. Combining Yahoo Finance OHLCV data with approximately 64,000 timestamped tweets, we score daily sentiment using VADER, run logistic regression and random forest classifiers with a chronological train-test split, and conduct lag correlation and hypothesis testing across sentiment categories. The central finding is a null result: VADER sentiment aggregated at the daily ticker level does not improve directional prediction beyond a price-and-volume baseline, and all classifiers perform near or below majority-class chance. Ticker-level heterogeneity and market-regime non-stationarity, rather than a universal sentiment signal, characterize the dataset.
+  </div>
+
+  <!-- TOC -->
+  <nav class="toc">
+    <h3>Contents</h3>
+    <ol>
+      <li><a href="#intro">Introduction &amp; Research Questions</a></li>
+      <li><a href="#data">Data Sources &amp; Preparation</a></li>
+      <li><a href="#eda">Exploratory Data Analysis</a></li>
+      <li><a href="#baseline">Baseline Model: Price &amp; Volume</a></li>
+      <li><a href="#sentiment">VADER Sentiment Scoring</a></li>
+      <li><a href="#lag">Lag Analysis &amp; Sector Sensitivity</a></li>
+      <li><a href="#hyp">Hypothesis Testing</a></li>
+      <li><a href="#buzzword">Buzzword Analysis</a></li>
+      <li><a href="#rf">Random Forest</a></li>
+      <li><a href="#limits">Limitations &amp; Future Work</a></li>
+      <li><a href="#conclusion">Conclusion</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1. Introduction -->
+  <section id="intro">
+    <h2>1. Introduction &amp; Research Questions</h2>
+    <p>Stock prices are shaped not only by earnings and macroeconomic fundamentals, but by investor sentiment. Twitter/X has emerged as a high-frequency source of behavioral data, particularly visible during the retail-driven volatility of 2021&ndash;2022. If collective online sentiment reliably precedes price movements, it could enhance trading and risk models. If it primarily reflects past movements, it functions as a behavioral indicator rather than a forecasting tool.</p>
+
+    <div class="rq-box">
+      <p class="rq-primary">"For a curated set of high-attention mega-cap stocks during 2021&ndash;2022, does Twitter sentiment derived from NLP correlate with or predict next-day price movement and directional change?"</p>
+      <ul class="rq-list">
+        <li><strong>Lag Analysis</strong> — Does sentiment shift precede price movement, or follow it?</li>
+        <li><strong>Sector Sensitivity</strong> — Are there measurable differences in the sentiment&ndash;volatility relationship across sectors?</li>
+        <li><strong>Volume vs. Sentiment</strong> — Does normalized tweet volume carry more predictive power than tweet polarity?</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2. Data -->
+  <section id="data">
+    <h2>2. Data Sources &amp; Preparation</h2>
+    <p>Two publicly available Kaggle datasets were combined. The <strong>Yahoo Finance Dataset</strong> covers daily OHLCV records for the 500 largest U.S. companies from November 2018 through November 2023. The <strong>Stock Tweets dataset</strong> contains ~64,000 timestamped tweets with ticker labels collected via the Twitter API, spanning September 2021 through September 2022.</p>
+
+    <h3>Cleaning Pipeline</h3>
+    <div class="pipeline">
+      <div class="pipeline-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <strong>General cleaning</strong>
+          <span>Confirmed 364-day tweet&ndash;finance overlap. Removed 18 fully duplicate rows. Aggregated multiple tweets per ticker-day into a single concatenated field with a tweet count. Removed 30 rows where Open/Close prices fell outside the day&rsquo;s Low&ndash;High range.</span>
+        </div>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <strong>Research scoping</strong>
+          <span>Filtered to 21 tweet-tickers, then dropped 3 (NOC, F, BX) with fewer than 100 tweets, leaving 18. Restricted dates to Sep 30, 2021&ndash;Sep 29, 2022. Removed zero-volume non-trading rows, dividend event rows (flagged with a binary column), and stock-split rows for AMZN and TSLA plus the preceding trading day.</span>
+        </div>
+      </div>
+      <div class="pipeline-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <strong>Feature engineering</strong>
+          <span>Engineered targets: <em>next_day_return</em> (close-to-close % change) and <em>next_day_direction</em> (binary). Added four lagged price features (prior-day return, 5-day rolling return SD, 5-day rolling average volume, relative volume), all shifted &ge;1 day to prevent lookahead. Z-scored tweet count within each ticker to prevent TSLA dominating cross-ticker comparisons.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat"><div class="stat-num">18</div><div class="stat-label">Tickers</div></div>
+      <div class="stat"><div class="stat-num">~252</div><div class="stat-label">Trading Days</div></div>
+      <div class="stat"><div class="stat-num">19.5%</div><div class="stat-label">Tweet-Signal Rows</div></div>
+    </div>
+  </section>
+
+  <!-- 3. EDA -->
+  <section id="eda">
+    <h2>3. Exploratory Data Analysis</h2>
+
+    <h3>Tweet Volume vs. Returns</h3>
+    <p>A Mann-Whitney U test found no significant difference in next-day return distributions between days with and without tweets (U&nbsp;=&nbsp;1,883,035, p&nbsp;=&nbsp;0.80). Per-ticker Pearson correlations between normalized tweet volume and next-day returns ranged from &minus;0.426 (NFLX) to +0.196 (CRM). Seven tickers reached significance (p&nbsp;&lt;&nbsp;0.05), but in opposite directions, ruling out any universal volume-return relationship.</p>
+
+    <h3>Market Regime Non-Stationarity</h3>
+    <p>Splitting on January 1, 2022, 12 of 18 tickers reversed correlation direction between the bull (Sep&ndash;Dec 2021) and bear (Jan&ndash;Sep 2022) periods. The aggregate correlation was negative in both regimes (bull: r&nbsp;=&nbsp;&minus;0.091, p&nbsp;=&nbsp;0.007; bear: r&nbsp;=&nbsp;&minus;0.047, p&nbsp;=&nbsp;0.019), but ticker-level reversals mask this aggregate. AMZN, ZS, and AMD flipped sign across regimes; NFLX and PYPL remained strongly negative throughout, likely reflecting company-specific events.</p>
+
+    <div class="finding">
+      <strong>Key EDA finding</strong>
+      Tweet volume alone carries no consistent directional signal. Cross-ticker heterogeneity and regime non-stationarity mean that pooling tickers without controlling for ticker-level differences risks learning contradictory signals.
+    </div>
+
+    <h3>Ticker Descriptive Statistics</h3>
+    <p>Tweet coverage varies widely: TSLA, AAPL, MSFT, PG, and AMZN have tweets on every trading day; VZ covers only 25.9%. TSLA dominates raw volume at 29,654 tweets versus TSM&rsquo;s 7,544 &mdash; motivating within-ticker Z-scoring. 15 of 18 tickers show negative mean daily returns, consistent with the 2021&ndash;2022 market drawdown. Return volatility ranges from 1.207% (KO) to 4.611% (ZS).</p>
+  </section>
+
+  <!-- 4. Baseline -->
+  <section id="baseline">
+    <h2>4. Baseline Model: Price &amp; Volume Features</h2>
+    <p>A logistic regression baseline was trained on four lagged price-volume features (prior-day return, 5-day rolling return SD, 5-day rolling average volume, relative volume), standardized with StandardScaler. The dataset was split chronologically 80/20 at July 20, 2022 across 4,407 observations.</p>
+
+    <table>
+      <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Test accuracy</td><td class="neg">49.2%</td></tr>
+        <tr><td>Majority-class baseline</td><td class="dim">50.7%</td></tr>
+        <tr><td>ROC-AUC</td><td class="neg">0.4821</td></tr>
+        <tr><td>Strongest feature (|&beta;|)</td><td class="dim">relative_volume (0.156)</td></tr>
+      </tbody>
+    </table>
+
+    <div class="finding null">
+      <strong>Null result</strong>
+      Price and volume features alone carry no predictive signal for next-day directional change. ROC-AUC of 0.4821 is essentially random. This result motivates the addition of behavioral sentiment features in subsequent stages.
+    </div>
+  </section>
+
+  <!-- 5. Sentiment -->
+  <section id="sentiment">
+    <h2>5. VADER Sentiment Scoring &amp; Multivariate Analysis</h2>
+    <p>VADER compound scores (&minus;1 to +1) were applied to the concatenated tweet text per ticker-day. Each entry was split on the <code>|||</code> delimiter, scored individually, and averaged. This produced 2,330 unique daily sentiment values across 4,515 observations (mean&nbsp;=&nbsp;0.161, range&nbsp;=&nbsp;&minus;0.969 to 0.971).</p>
+
+    <h3>Sentiment Bucket Analysis</h3>
+    <p>Sentiment was binned into Negative (&lt;&minus;0.05), Neutral (&minus;0.05 to 0.05), and Positive (&gt;0.05). Mean next-day returns were negative across all three categories, reflecting the broader market downturn. Positive sentiment days did not outperform negative days.</p>
+
+    <table>
+      <thead><tr><th>Sentiment Bucket</th><th>Mean Next-Day Return</th><th>P(Up Day)</th></tr></thead>
+      <tbody>
+        <tr><td>Negative</td><td class="pos">&minus;0.059%</td><td>52.7%</td></tr>
+        <tr><td>Neutral</td><td class="neg">&minus;0.201%</td><td>&mdash;</td></tr>
+        <tr><td>Positive</td><td class="neg">&minus;0.163%</td><td>47.3%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>OLS Results</h3>
+    <p>A bivariate OLS regression found no meaningful linear relationship between VADER score and next-day return (slope&nbsp;=&nbsp;+0.00052, r²&nbsp;&lt;&nbsp;0.0001, p&nbsp;=&nbsp;0.756). A multivariate OLS on 4,407 observations using eight standardized features explained under 1% of return variance (R²&nbsp;=&nbsp;0.0061). The VADER compound coefficient was indistinguishable from zero (&beta;&nbsp;=&nbsp;+0.000077, p&nbsp;=&nbsp;0.868). Adding VADER raised R² by only 0.000006.</p>
+
+    <div class="finding null">
+      <strong>Null result</strong>
+      VADER sentiment scores aggregated at the daily ticker level carry no meaningful predictive power for next-day returns, either alone or alongside market controls. The only significant predictor in the multivariate model was relative_volume (&beta;&nbsp;=&nbsp;&minus;0.00188, p&nbsp;&lt;&nbsp;0.001), suggesting mean-reversion driven by abnormal trading volume.
+    </div>
+  </section>
+
+  <!-- 6. Lag -->
+  <section id="lag">
+    <h2>6. Lag Analysis &amp; Sector Sensitivity</h2>
+    <p>Pearson correlations were computed between each ticker&rsquo;s VADER compound score at time t and next-day return at t+k, for k&nbsp;=&nbsp;0, 1, 2, 3 days.</p>
+
+    <table>
+      <thead><tr><th>Lag (k days)</th><th>Mean Pearson r</th><th>% Tickers with r &gt; 0</th><th>% Significant (p &lt; 0.05)</th></tr></thead>
+      <tbody>
+        <tr><td>0 (same day)</td><td class="neg">&minus;0.033</td><td>27.8%</td><td>5.6%</td></tr>
+        <tr><td>1</td><td class="neg">&minus;0.009</td><td>38.9%</td><td>5.6%</td></tr>
+        <tr><td>2</td><td class="pos">+0.010</td><td>50.0%</td><td>5.6%</td></tr>
+        <tr><td>3</td><td class="neg">&minus;0.032</td><td>38.9%</td><td>5.6%</td></tr>
+      </tbody>
+    </table>
+
+    <p>Correlations oscillate around zero at all horizons with no monotonic increase from lag&nbsp;0 outward. If sentiment were a reliable leading indicator, correlations would strengthen at lags 1&ndash;2. Ticker-level heterogeneity provides richer insight: VZ showed the strongest contrarian pattern (r&nbsp;=&nbsp;&minus;0.131 at lag 0, &minus;0.204 at lag 1). INTC and ZS showed suggestive positive correlations at lags 1&ndash;2. CRM was persistently negative across all four lags.</p>
+
+    <h3>Sector Sensitivity</h3>
+    <table>
+      <thead><tr><th>Sector</th><th>Tickers (n)</th><th>Mean Lag-0 r</th></tr></thead>
+      <tbody>
+        <tr><td>Telecom</td><td class="dim">1</td><td class="neg">&minus;0.131</td></tr>
+        <tr><td>Enterprise Software</td><td class="dim">2</td><td class="neg">&minus;0.073</td></tr>
+        <tr><td>Tech</td><td class="dim">6</td><td class="neg">&minus;0.046</td></tr>
+        <tr><td>Consumer</td><td class="dim">7</td><td class="neg">&minus;0.020</td></tr>
+        <tr><td>Fintech</td><td class="dim">1</td><td class="pos">+0.026</td></tr>
+        <tr><td>Industrial</td><td class="dim">1</td><td class="pos">+0.079</td></tr>
+      </tbody>
+    </table>
+    <p style="font-size:0.82rem; color:var(--light); margin-top:8px;">Note: sector sample sizes are small; differences should be treated as directional rather than conclusive.</p>
+  </section>
+
+  <!-- 7. Hypothesis -->
+  <section id="hyp">
+    <h2>7. Hypothesis Testing: Sentiment Category &amp; Returns</h2>
+    <p>A Kruskal-Wallis test across the three sentiment buckets produced H&nbsp;=&nbsp;5.882, p&nbsp;=&nbsp;0.053, narrowly missing significance at the 0.05 level. Pairwise Mann-Whitney U tests showed the signal is concentrated at the extremes.</p>
+
+    <table>
+      <thead><tr><th>Comparison</th><th>U statistic</th><th>p-value</th><th>Significant?</th></tr></thead>
+      <tbody>
+        <tr><td>Negative vs. Positive</td><td>877,065</td><td>0.016</td><td class="pos">Yes</td></tr>
+        <tr><td>Negative vs. Neutral</td><td>&mdash;</td><td>0.148</td><td class="dim">No</td></tr>
+        <tr><td>Neutral vs. Positive</td><td>&mdash;</td><td>0.820</td><td class="dim">No</td></tr>
+      </tbody>
+    </table>
+
+    <div class="finding">
+      <strong>Contrarian pattern confirmed</strong>
+      Positive social media sentiment is associated with slightly worse next-day returns. P(up day) is 52.7% following negative sentiment days versus 47.3% following positive days. The borderline Kruskal-Wallis result indicates the effect is driven by distributional extremes rather than a smooth gradient, consistent with overreaction or lagging dynamics.
+    </div>
+  </section>
+
+  <!-- 8. Buzzword -->
+  <section id="buzzword">
+    <h2>8. Extended Buzzword Analysis</h2>
+    <p>Building on a preliminary &lsquo;crypto&rsquo; keyword analysis, seven financially charged terms were tested. For each keyword a Mann-Whitney U test compared previous-day return distributions between mentioning and non-mentioning tweet-days.</p>
+
+    <table>
+      <thead><tr><th>Keyword</th><th>Mentions</th><th>p-value</th><th>Significant</th><th>P(Up) With</th><th>P(Up) Without</th></tr></thead>
+      <tbody>
+        <tr><td>bullish</td><td>—</td><td class="kw-sig">0.004</td><td class="kw-sig">Yes</td><td>48.6%</td><td>48.6%</td></tr>
+        <tr><td>crypto</td><td>—</td><td class="kw-ns">0.345*</td><td class="kw-ns">No</td><td>—</td><td>—</td></tr>
+        <tr><td>crash</td><td>—</td><td class="kw-ns">ns</td><td class="kw-ns">No</td><td>—</td><td>—</td></tr>
+        <tr><td>moon, bull, inflation, bearish</td><td>—</td><td class="kw-ns">ns</td><td class="kw-ns">No</td><td>—</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <p style="font-size:0.82rem; color:var(--light); margin-top:6px;">*Preliminary &lsquo;crypto&rsquo; result (p&nbsp;&asymp;&nbsp;0.003 on 3,000-row sample) did not replicate on the full dataset (p&nbsp;=&nbsp;0.345), underscoring sensitivity to random sampling.</p>
+
+    <p>&lsquo;Crypto&rsquo; (&minus;0.545% mean prior-day return) and &lsquo;crash&rsquo; (&minus;0.424%) appeared disproportionately after large negative return days, indicating these words function as <em>reactive vocabulary</em>. &lsquo;Bullish&rsquo; reached statistical significance yet showed identical P(up next day) in both groups (48.6%), confirming no forward-looking signal.</p>
+  </section>
+
+  <!-- 9. Random Forest -->
+  <section id="rf">
+    <h2>9. Random Forest</h2>
+    <p>A random forest classifier (500 estimators, max depth 4, class_weight=&lsquo;balanced&rsquo;) was trained on all seven features including VADER compound score, using the same chronological 80/20 split.</p>
+
+    <table>
+      <thead><tr><th>Model</th><th>Accuracy</th><th>Majority Baseline</th></tr></thead>
+      <tbody>
+        <tr><td>Stage 1: Logistic Regression (price/vol)</td><td class="neg">49.2%</td><td class="dim">50.7%</td></tr>
+        <tr><td>Stage 2: Logistic Regression (+VADER)</td><td class="neg">&asymp;49&ndash;50%</td><td class="dim">~50%</td></tr>
+        <tr><td>Stage 4: Random Forest (all features)</td><td class="neg">~49.1%</td><td class="dim">51.7%</td></tr>
+      </tbody>
+    </table>
+
+    <p>Rolling 5-day volume ranked highest in feature importance, while VADER sentiment scored considerably lower. The model&rsquo;s predicted probability of an up day was highest for intensely negative sentiment scores and lowest for intensely positive scores, consistent with the contrarian pattern identified in hypothesis testing. However, overall accuracy remains near chance, limiting practical interpretation of feature importances.</p>
+
+    <div class="finding null">
+      <strong>Null result</strong>
+      All three classifiers perform at or below majority-class chance. The test set is concentrated in the July&ndash;September 2022 bear period, a harder evaluation regime than the training data, but even on balanced splits no meaningful signal emerges.
+    </div>
+  </section>
+
+  <!-- 10. Limitations -->
+  <section id="limits">
+    <h2>10. Limitations &amp; Future Work</h2>
+
+    <h3>Limitations</h3>
+    <p><strong>Uneven tweet coverage</strong> — VZ has tweets on only 25.9% of trading days, directly limiting sentiment signal reliability for that ticker. <strong>VADER is domain-general</strong> — it cannot reliably parse financial jargon, sarcasm, or context-specific phrasing common in stock Twitter discourse. <strong>Single market regime</strong> — the dataset covers one year spanning a specific bull-to-bear transition, limiting generalizability. <strong>The &lsquo;crypto&rsquo; result did not replicate</strong> — the preliminary p&nbsp;&asymp;&nbsp;0.003 result on a 3,000-row sample produced p&nbsp;=&nbsp;0.345 on the full dataset, demonstrating the risk of drawing inference from small random samples.</p>
+
+    <h3>Future Work</h3>
+    <p>Replacing VADER with <strong>FinBERT</strong> would better capture financial language nuance. Expanding to a broader ticker universe including small-cap stocks &mdash; where retail opinion is less quickly arbitraged away &mdash; could reveal stronger effects. Incorporating macroeconomic controls (VIX, Federal Funds Rate) and temporal models (LSTMs) could better capture the regime-dependent dynamics documented here. The INTC and ZS leading-lag patterns warrant targeted backtesting to determine whether the 1&ndash;2 day correlations are economically exploitable.</p>
+  </section>
+
+  <!-- 11. Conclusion -->
+  <section id="conclusion">
+    <h2>11. Conclusion</h2>
+    <p>This analysis found no evidence that daily VADER sentiment scores improve next-day directional prediction for mega-cap equities beyond a price-and-volume baseline. All three classifiers &mdash; logistic regression with price/volume features, logistic regression augmented with VADER, and random forest &mdash; performed at or below majority-class chance on a chronological test set.</p>
+    <p>The most informative findings were negative or structural: tweet volume is non-stationary across market regimes, the sentiment&ndash;return relationship reverses direction for 12 of 18 tickers between bull and bear periods, and positive sentiment is weakly associated with slightly worse next-day outcomes. The results are consistent with the semi-strong form of the efficient market hypothesis for heavily analyzed large-cap stocks, where public sentiment is rapidly priced in before the next trading day.</p>
+    <p>The project demonstrates a rigorous pipeline from raw social media data through cleaning, feature engineering, and multi-stage modeling, and identifies concrete directions for improvement &mdash; particularly domain-adapted sentiment models and expanded ticker universes &mdash; that could make this line of research more fruitful.</p>
+  </section>
+
+  <footer>
+    <span>Twitter Sentiment &amp; Stock Price Movement</span>
+    <span><a href="https://github.com/ashleyypark05/twitter-stock-sentiment">github.com/ashleyypark05/twitter-stock-sentiment</a></span>
+  </footer>
+
+</div>
+</body>
+</html>
