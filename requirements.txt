@@ -1,0 +1,18 @@
+# Core
+numpy>=1.26
+pandas>=2.0
+scipy>=1.11
+
+# ML
+scikit-learn>=1.4
+
+# NLP / sentiment
+vaderSentiment>=3.3
+
+# Visualisation
+matplotlib>=3.8
+seaborn>=0.13
+
+# Notebooks
+jupyter>=1.1
+ipykernel>=6.0
