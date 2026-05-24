@@ -73,3 +73,10 @@ pip install -r requirements.txt
 - **`src/features.py`** handles all feature engineering — target construction, lagged features, and tweet volume normalization — with explicit notes on lookahead discipline.
 - **Chronological split** throughout: the test set is always the most recent 20% of dates, matching how such a model would be deployed.
 - **Sentiment scored at inference time** (in the modeling notebook) rather than baked into the CSV, so the scoring function is transparent and swappable.
+
+---
+
+## Acknowledgements
+
+Final project for CS 216: Everything Data — Duke University.
+Team: Ashley Park, Sreya Gnanavel, Srika Gopal, Jennifer Lee.
